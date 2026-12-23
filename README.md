@@ -12,7 +12,8 @@
   语音识别用浏览器内置 Web Speech（Edge/Chrome 自带，零额外开销）；
   服务空闲时几乎不占 CPU/内存。
 - **嘴巴（可选）**：TTS 扬声器播放，需要 `pip install edge-tts pydub sounddevice numpy`
-  和 ffmpeg（合成走微软免费神经语音服务，在线）。
+  和 ffmpeg（合成走微软免费神经语音服务，在线）。朗读内容先经 Strata 模型端点
+  总结成一句（端点不可用时自动兜底念开头+结尾）。
 - **仅 Windows**：剪贴板 / 前台窗口 / 键盘模拟走 Win32 API。
 
 ## 原理（链路很短）
@@ -47,10 +48,11 @@
 ## 嘴巴（TTS 播放，可选）
 
 `voice_mouth.py` 监听 Strata 落盘的对话记录（`~/.strata/data/chats/`），
-发现新的完整回复就清洗 Markdown、用 edge-tts 合成、扬声器播放，多条排队逐条播。
-**只朗读要听的部分**：回复的开头一句 + 结尾总结（中间的明细/过程叙述不念），
-或向你提出的问题（ask_user_question）。
-打字得到的回复也会被朗读。启动时把已有消息记为"已说过"，重启不重播旧消息。
+发现新的完整回复后，**调 Strata 模型端点把回复总结成一至两句口语**再合成播放，
+多条排队逐条播——你听到的是摘要，不是全文。向你提出的问题（ask_user_question）
+原样朗读、不总结。若模型端点连不上（比如 Strata 重启后端口变了），自动兜底
+只念回复的开头一句 + 结尾总结。打字得到的回复也会被朗读。启动时把已有消息
+记为"已说过"，重启不重播旧消息。
 
 ```
 pip install edge-tts pydub sounddevice numpy   # 依赖（耳朵不需要）
@@ -65,6 +67,8 @@ python voice_mouth.py         # 常驻监听
 | `MAX_CHARS` | 1200 | 单条回复最多朗读字符数 |
 | `POLL` | 1.0 | 扫描间隔（秒） |
 | `CHAT_DIR` | `~/.strata/data/chats` | 对话记录目录 |
+| `SUMMARY_URL` | Strata 模型端点 | 总结用 LLM；环境变量 `STRATA_SUMMARY_URL` 可覆盖 |
+| `SUMMARY_MODEL` | `qwen4-35b-a3b-compact` | 总结模型；环境变量 `STRATA_SUMMARY_MODEL` 可覆盖 |
 
 ## 配置（都在 voice_handsfree.py 顶部）
 
