@@ -2,14 +2,17 @@
 
 戴着耳机说话，不打字、不点按钮：句子含唤醒词时，自动送进 Strata 输入框并回车提交，
 回复由 Strata 的完整 agent 管线（带联网搜索等工具）产生。
+可选的"嘴巴"组件用微软免费神经语音把回复读出来（扬声器播放）。
 
 ## 它不是什么 / 它是什么
 
 - **不是 Strata 插件**：不进 Strata 目录、不修改 Strata 源码，是一个独立的轻量伴随程序。
   别人下载后放在任意文件夹、运行即可，不需要 Strata 的插件机制。
-- **轻量化**：只用 Python 标准库，**零第三方依赖、不部署任何额外模型**；
+- **耳朵轻量化**：只用 Python 标准库，**零第三方依赖、不部署任何额外模型**；
   语音识别用浏览器内置 Web Speech（Edge/Chrome 自带，零额外开销）；
   服务空闲时几乎不占 CPU/内存。
+- **嘴巴（可选）**：TTS 扬声器播放，需要 `pip install edge-tts pydub sounddevice numpy`
+  和 ffmpeg（合成走微软免费神经语音服务，在线）。
 - **仅 Windows**：剪贴板 / 前台窗口 / 键盘模拟走 Win32 API。
 
 ## 原理（链路很短）
@@ -34,11 +37,32 @@
 ## 安装使用（3 步）
 
 1. 下载/clone 本仓库到任意目录；
-2. 双击 `start.bat`（或命令行 `python voice_handsfree.py`）；
+2. 双击 `start.bat`（耳朵单独窗口 + 嘴巴当前窗口一起启动；
+   只要耳朵的话命令行 `python voice_handsfree.py`）；
 3. 用 **Edge** 打开 http://127.0.0.1:8767 ，允许麦克风，然后最小化该窗口。
 
 之后直接说话即可。页面会实时显示识别中间结果，发送后显示
 "已发送（静默 X.Xs 后发出）：… → ok"，方便读延迟。
+
+## 嘴巴（TTS 播放，可选）
+
+`voice_mouth.py` 监听 Strata 落盘的对话记录（`~/.strata/data/chats/`），
+发现新的完整回复就清洗 Markdown、用 edge-tts 合成、扬声器播放，多条排队逐条播。
+打字得到的回复也会被朗读。启动时把已有消息记为"已说过"，重启不重播旧消息。
+
+```
+pip install edge-tts pydub sounddevice numpy   # 依赖（耳朵不需要）
+# 另需 ffmpeg 在 PATH 上（解码 mp3）
+python voice_mouth.py test    # 试音一句，确认音色/音量
+python voice_mouth.py         # 常驻监听
+```
+
+| 配置项（脚本顶部） | 默认值 | 说明 |
+|---|---|---|
+| `VOICE` | `zh-CN-XiaoxiaoNeural` | 音色；男声 `zh-CN-YunxiNeural` |
+| `MAX_CHARS` | 1200 | 单条回复最多朗读字符数 |
+| `POLL` | 1.0 | 扫描间隔（秒） |
+| `CHAT_DIR` | `~/.strata/data/chats` | 对话记录目录 |
 
 ## 配置（都在 voice_handsfree.py 顶部）
 
