@@ -194,7 +194,8 @@ def scan_once(seen):
     return found
 
 def baseline_seen():
-    """启动时把所有已存在的 assistant 消息记为'已说过'，避免重启后重播旧消息。"""
+    """启动时把已**完成**的 assistant 消息记为'已说过'，避免重启后重播旧消息。
+    注意：正在流式写入的消息不能记——否则它完成时会被当作旧消息跳过，不播报。"""
     seen = set()
     for p in CHAT_DIR.glob("*.json"):
         if p.name == "index.json":
@@ -204,7 +205,7 @@ def baseline_seen():
         except Exception:
             continue
         for m in data.get("session", {}).get("messages", []):
-            if m.get("id"):
+            if m.get("id") and not m.get("streaming"):
                 seen.add(m["id"])
     return seen
 
