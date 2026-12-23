@@ -106,8 +106,9 @@ def player_loop():
 
 # ---------------- 只挑要朗读的部分 ----------------
 def pick_speech(m):
-    """有提问（ask_user_question）就念问题；否则只念最后一段文字（总结/最终回复），
-    不念工具之间那些过程性叙述。"""
+    """有提问（ask_user_question）就念问题；否则只念"开头+结尾"：段数多时只念首段和
+    末段（中间明细不念），段数少时全念。段优先取 blocks 里的文字块，blocks 缺失时
+    按空行切 content 兜底。"""
     for t in reversed(m.get("tools") or []):
         if t.get("name") == "ask_user_question":
             parts = []
@@ -117,11 +118,14 @@ def pick_speech(m):
                     parts.append(qt)
             if parts:
                 return "。".join(parts)
-    texts = [b.get("text", "").strip() for b in (m.get("blocks") or []) if b.get("kind") == "text"]
-    texts = [t for t in texts if t]
-    if texts:
-        return texts[-1]
-    return m.get("content") or ""
+    segs = [b.get("text", "").strip() for b in (m.get("blocks") or []) if b.get("kind") == "text"]
+    segs = [s for s in segs if s]
+    if not segs:
+        segs = [p.strip() for p in re.split(r"\n\s*\n", m.get("content") or "") if p.strip()]
+    if len(segs) >= 3:
+        joiner = "" if segs[0][-1] in "。：，！？" else "。"
+        return segs[0] + joiner + segs[-1]
+    return "。".join(segs)
 
 # ---------------- 聊天文件监听 ----------------
 def scan_once(seen):
