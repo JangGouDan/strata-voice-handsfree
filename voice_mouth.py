@@ -67,6 +67,7 @@ def clean_text(t: str) -> str:
     t = re.sub(r"(\*\*|__|\*|_)(?=\s|$)", "", t)             # 加粗/斜体符号
     t = re.sub(r"\*\*([^*]+)\*\*", r"\1", t)
     t = re.sub(r"^\s*[-*]\s+", "", t, flags=re.M)            # 列表符号
+    t = re.sub(r"^\s*>\s?", "", t, flags=re.M)               # 引用符号
     t = re.sub(r"\n{2,}", "。", t)
     t = re.sub(r"\s*\n\s*", "，", t)
     t = re.sub(r"[，。]{2,}", "。", t)
@@ -103,6 +104,25 @@ def player_loop():
         log("speak %s: %s" % (mid, text[:40]))
         synthesize_and_play(text)
 
+# ---------------- 只挑要朗读的部分 ----------------
+def pick_speech(m):
+    """有提问（ask_user_question）就念问题；否则只念最后一段文字（总结/最终回复），
+    不念工具之间那些过程性叙述。"""
+    for t in reversed(m.get("tools") or []):
+        if t.get("name") == "ask_user_question":
+            parts = []
+            for q in (t.get("args") or {}).get("questions") or []:
+                qt = (q.get("question") or "").strip()
+                if qt:
+                    parts.append(qt)
+            if parts:
+                return "。".join(parts)
+    texts = [b.get("text", "").strip() for b in (m.get("blocks") or []) if b.get("kind") == "text"]
+    texts = [t for t in texts if t]
+    if texts:
+        return texts[-1]
+    return m.get("content") or ""
+
 # ---------------- 聊天文件监听 ----------------
 def scan_once(seen):
     """扫一遍所有聊天文件，返回 (新消息id, 清洗后文本) 列表。"""
@@ -120,11 +140,11 @@ def scan_once(seen):
             mid = m.get("id")
             if not mid or mid in seen or m.get("streaming"):
                 continue
-            content = (m.get("content") or "").strip()
-            if not content:
+            raw = pick_speech(m).strip()
+            if not raw:
                 continue
             seen.add(mid)
-            text = clean_text(content)[:MAX_CHARS]
+            text = clean_text(raw)[:MAX_CHARS]
             if text:
                 found.append((mid, text))
     return found
